@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parametric Tire Studio — Accurate Tread &amp; STL Export</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1e232d;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent: #4ea8de;
+      --accent-2: #38b000;
+      --border: #2a303c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      min-height: 100vh;
+    }
+
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+    }
+
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    h1 { font-size: 1.05rem; margin: 0 0 4px; }
+    .subtitle { font-size: 0.78rem; color: var(--muted); margin: 0; }
+
+    .size-badge {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .size-code { font-weight: 700; font-size: 1rem; color: var(--accent); }
+    .size-metrics { font-size: 0.76rem; color: var(--muted); text-align: right; line-height: 1.35; }
+
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px 12px;
+      margin: 0;
+    }
+
+    legend {
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+
+    .control { margin-top: 8px; }
+    .control:first-child { margin-top: 2px; }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      margin-bottom: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .control span.val { color: var(--accent); font-weight: 600; }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    button.preset-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      font-size: 0.75rem;
+    }
+
+    button.preset-btn:hover { border-color: var(--accent); background: #242b38; }
+
+    button.export-btn {
+      width: 100%;
+      padding: 11px 14px;
+      font-size: 0.9rem;
+      background: var(--accent-2);
+      color: #071105;
+      border: none;
+    }
+
+    button.export-btn:hover:not(:disabled) { filter: brightness(1.08); }
+    button.export-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .status-note { font-size: 0.76rem; color: var(--muted); min-height: 18px; line-height: 1.35; }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .view-tabs { display: flex; gap: 6px; }
+
+    .tab-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 0.84rem;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #091018;
+      border-color: var(--accent);
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      min-height: 520px;
+      background: radial-gradient(circle at 50% 35%, #1b1f27 0%, #0c0e12 75%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    canvas { width: 100%; height: 100%; display: block; }
+    .caption { font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>Parametric Tire Studio</h1>
+      <p class="subtitle">Hexagram, D-block &amp; slotted shoulder tread + STL export</p>
+    </div>
+
+    <div class="size-badge">
+      <div class="size-code" id="sizeLabel">265/70R17</div>
+      <div class="size-metrics" id="metricsLabel"></div>
+    </div>
+
+    <button class="export-btn" id="exportStlBtn">Download 3D Printable (.STL)</button>
+    <div class="status-note" id="statusNote">Ready to export binary STL in mm.</div>
+
+    <fieldset>
+      <legend>Quick Presets</legend>
+      <div class="presets">
+        <button class="preset-btn" data-w="175" data-a="65" data-r="14">175/65R14</button>
+        <button class="preset-btn" data-w="205" data-a="55" data-r="16">205/55R16</button>
+        <button class="preset-btn" data-w="265" data-a="70" data-r="17">265/70R17</button>
+        <button class="preset-btn" data-w="315" data-a="70" data-r="17">315/70R17</button>
+        <button class="preset-btn" data-w="355" data-a="65" data-r="20">355/65R20</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Tire Size &amp; Scale</legend>
+      <div class="control">
+        <label>Section Width <span class="val" id="wVal">265 mm</span></label>
+        <input id="widthInput" type="range" min="135" max="405" step="5" value="265" />
+      </div>
+      <div class="control">
+        <label>Aspect Ratio <span class="val" id="aVal">70 %</span></label>
+        <input id="aspectInput" type="range" min="25" max="95" step="5" value="70" />
+      </div>
+      <div class="control">
+        <label>Rim Diameter <span class="val" id="rVal">17 in</span></label>
+        <input id="rimInput" type="range" min="12" max="26" step="0.5" value="17" />
+      </div>
+      <div class="control">
+        <label>STL Scale (1.0 = 1:1 mm) <span class="val" id="scaleVal">0.15x</span></label>
+        <input id="scaleInput" type="range" min="0.05" max="1.0" step="0.05" value="0.15" />
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Tread &amp; Mesh Quality</legend>
+      <div class="control">
+        <label>Tread Width Ratio <span class="val" id="twVal">0.82</span></label>
+        <input id="treadRatioInput" type="range" min="0.60" max="0.94" step="0.01" value="0.82" />
+      </div>
+      <div class="control">
+        <label>Target Pitch <span class="val" id="pitchVal">76 mm</span></label>
+        <input id="pitchInput" type="range" min="35" max="130" step="1" value="76" />
+      </div>
+      <div class="control">
+        <label>Lug Relief Height <span class="val" id="lugVal">9.0 mm</span></label>
+        <input id="lugInput" type="range" min="2" max="22" step="0.5" value="9.0" />
+      </div>
+      <div class="control">
+        <label>Circumferential Segments <span class="val" id="segVal">72</span></label>
+        <input id="segInput" type="range" min="36" max="144" step="4" value="72" />
+      </div>
+      <label class="checkbox-row">
+        <input id="sidebiterInput" type="checkbox" checked />
+        Include upper-sidewall side-biters
+      </label>
+    </fieldset>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="view-tabs">
+        <button class="tab-btn active" id="tabTread">Tread Contact View</button>
+        <button class="tab-btn" id="tabSide">Sidewall &amp; Rim View</button>
+      </div>
+      <div class="caption" id="repeatsInfo"></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="tireCanvas"></canvas>
+    </div>
+  </main>
+
+  <script>
+    const MM_PER_INCH = 25.4;
+
+    const els = {
+      width: document.getElementById("widthInput"),
+      aspect: document.getElementById("aspectInput"),
+      rim: document.getElementById("rimInput"),
+      scale: document.getElementById("scaleInput"),
+      treadRatio: document.getElementById("treadRatioInput"),
+      pitch: document.getElementById("pitchInput"),
+      lug: document.getElementById("lugInput"),
+      seg: document.getElementById("segInput"),
+      sidebiters: document.getElementById("sidebiterInput"),
+      wVal: document.getElementById("wVal"),
+      aVal: document.getElementById("aVal"),
+      rVal: document.getElementById("rVal"),
+      scaleVal: document.getElementById("scaleVal"),
+      twVal: document.getElementById("twVal"),
+      pitchVal: document.getElementById("pitchVal"),
+      lugVal: document.getElementById("lugVal"),
+      segVal: document.getElementById("segVal"),
+      sizeLabel: document.getElementById("sizeLabel"),
+      metricsLabel: document.getElementById("metricsLabel"),
+      repeatsInfo: document.getElementById("repeatsInfo"),
+      tabTread: document.getElementById("tabTread"),
+      tabSide: document.getElementById("tabSide"),
+      exportBtn: document.getElementById("exportStlBtn"),
+      statusNote: document.getElementById("statusNote"),
+      canvas: document.getElementById("tireCanvas")
+    };
+
+    let activeView = "tread";
+
+    function getParams() {
+      const W = parseFloat(els.width.value);
+      const A = parseFloat(els.aspect.value);
+      const D = parseFloat(els.rim.value);
+      const stlScale = parseFloat(els.scale.value);
+      const treadRatio = parseFloat(els.treadRatio.value);
+      const targetPitch = parseFloat(els.pitch.value);
+      const lugHeight = parseFloat(els.lug.value);
+      const circSegments = parseInt(els.seg.value, 10);
+      const includeSidebiters = els.sidebiters.checked;
+
+      const rRim = (D * MM_PER_INCH) / 2;
+      const hSide = W * (A / 100);
+      const rOuter = rRim + hSide;
+      const outerDiameter = rOuter * 2;
+      const circumference = 2 * Math.PI * rOuter;
+      const numRepeats = Math.max(10, Math.round(circumference / targetPitch));
+      const actualPitch = circumference / numRepeats;
+      const treadW = W * treadRatio;
+      const halfTreadW = treadW / 2;
+      const halfW = W / 2;
+      const wallThickness = Math.max(6, Math.min(18, hSide * 0.14));
+
+      return {
+        W, A, D, stlScale, treadRatio, targetPitch, lugHeight, circSegments, includeSidebiters,
+        rRim, hSide, rOuter, outerDiameter, circumference, numRepeats, actualPitch,
+        treadW, halfTreadW, halfW, wallThickness
+      };
+    }
+
+    function updateReadouts(p) {
+      els.wVal.textContent = `${p.W} mm`;
+      els.aVal.textContent = `${p.A} %`;
+      els.rVal.textContent = `${p.D} in`;
+      els.scaleVal.textContent = `${p.stlScale.toFixed(2)}x`;
+      els.twVal.textContent = p.treadRatio.toFixed(2);
+      els.pitchVal.textContent = `${p.targetPitch} mm`;
+      els.lugVal.textContent = `${p.lugHeight.toFixed(1)} mm`;
+      els.segVal.textContent = `${p.circSegments}`;
+
+      const rimStr = Number.isInteger(p.D) ? p.D : p.D.toFixed(1);
+      els.sizeLabel.textContent = `${p.W}/${p.A}R${rimStr}`;
+      els.metricsLabel.innerHTML =
+        `OD: <b>${(p.outerDiameter * p.stlScale).toFixed(1)} mm</b><br>` +
+        `W: <b>${(p.W * p.stlScale).toFixed(1)} mm</b>`;
+      els.repeatsInfo.textContent =
+        `${p.numRepeats} tread cycles • Pitch ${p.actualPitch.toFixed(1)} mm • STL OD ${(p.outerDiameter * p.stlScale).toFixed(1)} mm`;
+    }
+
+    // --- 2D Canvas Drawing ---
+    function drawPolygon(ctx, cx, cy, radius, sides, rotationRad) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotationRad);
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const ang = (i * 2 * Math.PI) / sides - Math.PI / 2;
+        const x = Math.cos(ang) * radius;
+        const y = Math.sin(ang) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHexagramMotif(ctx, cx, cy, starR, fillMain, fillCutout) {
+      ctx.fillStyle = fillMain;
+      drawPolygon(ctx, cx, cy, starR, 3, 0);
+      drawPolygon(ctx, cx, cy, starR, 3, Math.PI);
+
+      ctx.fillStyle = fillCutout;
+      drawPolygon(ctx, cx, cy, starR * 0.22, 6, 0);
+      for (let a = 0; a < 6; a++) {
+        const ang = (a * Math.PI) / 3;
+        const px = cx + Math.cos(ang) * starR * 0.68;
+        const py = cy + Math.sin(ang) * starR * 0.68;
+        drawPolygon(ctx, px, py, starR * 0.16, 3, ang + Math.PI / 2);
+      }
+    }
+
+    function drawDBlock(ctx, cx, cy, w, h, dirX, fillMain, fillCutout) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(dirX, 1);
+      ctx.fillStyle = fillMain;
+      ctx.beginPath();
+      const leftX = -w * 0.5;
+      const archR = h * 0.45;
+      const bodyEnd = w * 0.18;
+      ctx.roundRect(leftX, -h * 0.5, bodyEnd - leftX, h, 2);
+      ctx.arc(bodyEnd, 0, archR, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(-w * 0.05, 0);
+      ctx.scale(0.46, 0.46);
+      ctx.fillStyle = fillCutout;
+      ctx.beginPath();
+      ctx.roundRect(leftX, -h * 0.5, bodyEnd - leftX, h, 2);
+      ctx.arc(bodyEnd, 0, archR, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawShoulderLug(ctx, cx, cy, lenX, widY, side, includeSidebiters) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      const inward = -side;
+      ctx.fillStyle = "#2c313b";
+      ctx.beginPath();
+      ctx.moveTo(inward * lenX * 0.5, -widY * 0.42);
+      ctx.lineTo(-inward * lenX * 0.5, -widY * 0.5);
+      ctx.lineTo(-inward * lenX * 0.5, widY * 0.5);
+      ctx.lineTo(inward * lenX * 0.5, widY * 0.42);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#111419";
+      ctx.fillRect(-lenX * 0.11, -widY * 0.42, lenX * 0.22, widY * 0.84);
+      drawPolygon(ctx, inward * lenX * 0.24, 0, Math.min(lenX, widY) * 0.16, 3, inward > 0 ? Math.PI : 0);
+
+      if (includeSidebiters) {
+        ctx.fillStyle = "#232730";
+        ctx.fillRect(-inward * (lenX * 0.5 + lenX * 0.18), -widY * 0.26, lenX * 0.20, widY * 0.52);
+      }
+      ctx.restore();
+    }
+
+    function renderTreadView(ctx, w, h, p) {
+      const maxTireDrawW = Math.min(w * 0.56, 360);
+      const scale = maxTireDrawW / p.W;
+      const drawW = p.W * scale;
+      const halfTread = p.halfTreadW * scale;
+      const pitchPx = Math.max(48, Math.min(115, p.actualPitch * scale));
+      const visibleCycles = Math.ceil(h / pitchPx) + 2;
+      const cx = w / 2;
+
+      ctx.fillStyle = "#181b21";
+      ctx.fillRect(cx - drawW / 2, 0, drawW, h);
+      ctx.fillStyle = "#111419";
+      ctx.fillRect(cx - halfTread, 0, halfTread * 2, h);
+
+      const starR = Math.min(halfTread * 0.45, pitchPx * 0.42);
+      const dW = halfTread * 0.30;
+      const dH = pitchPx * 0.26;
+      const shLen = pitchPx * 0.38;
+      const shWid = halfTread * 0.44;
+
+      for (let i = -1; i < visibleCycles; i++) {
+        const y0 = i * pitchPx;
+        drawHexagramMotif(ctx, cx, y0, starR, "#323844", "#111419");
+
+        // Linking diamond between stars
+        ctx.fillStyle = "#2b303b";
+        drawPolygon(ctx, cx, y0 + pitchPx * 0.5, starR * 0.24, 4, Math.PI / 4);
+
+        for (const side of [-1, 1]) {
+          drawDBlock(ctx, cx + side * halfTread * 0.56, y0 + pitchPx * 0.5, dW, dH, -side, "#2e3440", "#111419");
+        }
+
+        for (const side of [-1, 1]) {
+          for (const idx of [0, 1]) {
+            const lugY = y0 + (idx === 0 ? 0 : pitchPx * 0.5);
+            drawShoulderLug(ctx, cx + side * halfTread * 0.84, lugY, shLen, shWid, side, p.includeSidebiters);
+          }
+        }
+      }
+
+      ctx.strokeStyle = "#3a4150";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - drawW / 2, -2, drawW, h + 4);
+    }
+
+    function renderSideView(ctx, w, h, p) {
+      const cx = w / 2;
+      const cy = h / 2;
+      const scale = (Math.min(w, h) * 0.42) / p.rOuter;
+      const rOutPx = p.rOuter * scale;
+      const rRimPx = p.rRim * scale;
+      const wallPx = Math.max(6, p.wallThickness * scale);
+      const lugPx = Math.max(3, p.lugHeight * scale);
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOutPx, 0, Math.PI * 2);
+      ctx.fillStyle = "#262b35";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#3b4252";
+      ctx.stroke();
+
+      for (let i = 0; i < p.numRepeats; i++) {
+        const ang = (i * 2 * Math.PI) / p.numRepeats;
+        ctx.save();
+        ctx.translate(cx + Math.cos(ang) * rOutPx, cy + Math.sin(ang) * rOutPx);
+        ctx.rotate(ang);
+        ctx.fillStyle = "#111419";
+        ctx.fillRect(-lugPx * 0.6, -lugPx * 0.45, lugPx * 0.7, lugPx * 0.9);
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(rRimPx + 2, rOutPx - wallPx), 0, Math.PI * 2);
+      ctx.fillStyle = "#12151b";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, rRimPx, 0, Math.PI * 2);
+      ctx.fillStyle = "#485060";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#7c879c";
+      ctx.stroke();
+    }
+
+    function draw() {
+      const p = getParams();
+      updateReadouts(p);
+      const rect = els.canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      els.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      els.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = els.canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      if (activeView === "tread") renderTreadView(ctx, rect.width, rect.height, p);
+      else renderSideView(ctx, rect.width, rect.height, p);
+      ctx.restore();
+    }
+
+    // --- 3D Mesh Builder (Extruded 2D Profiles Mapped Around Carcass) ---
+    function buildTireTriangles(p) {
+      const tris = [];
+      const s = p.stlScale;
+      const segs = p.circSegments;
+
+      function pushTri(a, b, c) {
+        tris.push([
+          [a[0] * s, a[1] * s, a[2] * s],
+          [b[0] * s, b[1] * s, b[2] * s],
+          [c[0] * s, c[1] * s, c[2] * s]
+        ]);
+      }
+
+      function pushQuad(a, b, c, d) {
+        pushTri(a, b, c);
+        pushTri(a, c, d);
+      }
+
+      // 1. Hollow Carcass
+      const rBeadTop = p.rRim + Math.min(14, p.hSide * 0.14);
+      const rBeadBot = p.rRim - 1.5;
+      const rBase = p.rOuter - p.lugHeight * 0.35;
+      const rCr = p.rOuter + 1.5 - p.lugHeight * 0.25;
+      const zBead = p.halfW * 0.78;
+      const zSide = p.halfW * 1.06;
+      const zSh = p.halfTreadW;
+      const wt = p.wallThickness;
+
+      const profile = [
+        [rBase,  zSh],
+        [rCr,  zSh * 0.5],
+        [rCr + 0.5, 0],
+        [rCr, -zSh * 0.5],
+        [rBase, -zSh],
+        [(p.rRim + p.rOuter) * 0.5, -zSide],
+        [rBeadTop, -zBead],
+        [rBeadBot, -zBead * 0.94],
+        [rBeadBot, -zBead * 0.82],
+        [rBeadTop + wt * 0.4, -zBead * 0.80],
+        [Math.max(rBeadBot + 2, (p.rRim + p.rOuter) * 0.5 - wt), -Math.max(0, zSide - wt)],
+        [Math.max(rBeadBot + 2, p.rOuter - wt), -zSh * 0.92],
+        [Math.max(rBeadBot + 2, p.rOuter - wt),  zSh * 0.92],
+        [Math.max(rBeadBot + 2, (p.rRim + p.rOuter) * 0.5 - wt),  Math.max(0, zSide - wt)],
+        [rBeadTop + wt * 0.4,  zBead * 0.80],
+        [rBeadBot,  zBead * 0.82],
+        [rBeadBot,  zBead * 0.94],
+        [rBeadTop,  zBead],
+        [(p.rRim + p.rOuter) * 0.5,  zSide]
+      ];
+
+      const nProf = profile.length;
+      const rings = [];
+      for (let i = 0; i < segs; i++) {
+        const theta = (i * 2 * Math.PI) / segs;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        rings.push(profile.map(([r, z]) => [r * cosT, r * sinT, z]));
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const nextI = (i + 1) % segs;
+        for (let j = 0; j < nProf; j++) {
+          const nextJ = (j + 1) % nProf;
+          pushQuad(rings[i][j], rings[nextI][j], rings[nextI][nextJ], rings[i][nextJ]);
+        }
+      }
+
+      // Helper to extrude any convex/star polygon given as 2D points [uOffset, zOffset]
+      // embedded into rBase and rising to rBase + height
+      function addExtrudedPoly(poly2D, uCenter, zCenter, height) {
+        const n = poly2D.length;
+        if (n < 3) return;
+        const r0 = rBase - 1.0;
+        const r1 = rBase + height;
+
+        // Centroid in 2D for fan triangulation on top/bottom caps
+        let cu = 0, cz = 0;
+        for (const [du, dz] of poly2D) {
+          cu += du;
+          cz += dz;
+        }
+        cu /= n;
+        cz /= n;
+
+        const mapPt = (du, dz, rad) => {
+          const theta = (uCenter + du) / p.rOuter;
+          const z = zCenter + dz;
+          return [rad * Math.cos(theta), rad * Math.sin(theta), z];
+        };
+
+        const cBot = mapPt(cu, cz, r0);
+        const cTop = mapPt(cu, cz, r1);
+
+        for (let i = 0; i < n; i++) {
+          const next = (i + 1) % n;
+          const [uA, zA] = poly2D[i];
+          const [uB, zB] = poly2D[next];
+
+          const bA = mapPt(uA, zA, r0);
+          const bB = mapPt(uB, zB, r0);
+          const tA = mapPt(uA, zA, r1);
+          const tB = mapPt(uB, zB, r1);
+
+          // Side wall
+          pushQuad(bA, bB, tB, tA);
+          // Top cap
+          pushTri(cTop, tA, tB);
+          // Bottom cap
+          pushTri(cBot, bB, bA);
+        }
+      }
+
+      function regularPoly2D(cx2, cz2, rad, sides, rotRad) {
+        const pts = [];
+        for (let i = 0; i < sides; i++) {
+          const a = rotRad + (i * 2 * Math.PI) / sides;
+          pts.push([cx2 + Math.cos(a) * rad, cz2 + Math.sin(a) * rad]);
+        }
+        return pts;
+      }
+
+      const starR = Math.min(p.halfTreadW * 0.44, p.actualPitch * 0.40);
+      const dW = p.halfTreadW * 0.28;
+      const dH = p.actualPitch * 0.24;
+      const shLen = p.actualPitch * 0.36;
+      const shWid = p.halfTreadW * 0.42;
+
+      for (let k = 0; k < p.numRepeats; k++) {
+        const u0 = k * p.actualPitch;
+
+        // 1. Hexagram star: two interlocking triangles
+        addExtrudedPoly(regularPoly2D(0, 0, starR, 3, -Math.PI / 2), u0, 0, p.lugHeight);
+        addExtrudedPoly(regularPoly2D(0, 0, starR, 3, Math.PI / 2), u0, 0, p.lugHeight);
+
+        // 2. Connector diamond between stars along circumference
+        addExtrudedPoly(regularPoly2D(0, 0, starR * 0.26, 4, Math.PI / 4), u0 + p.actualPitch * 0.5, 0, p.lugHeight * 0.92);
+
+        // 3. Intermediate D-blocks (approximated as tapered/arched polygon)
+        for (const side of [-1, 1]) {
+          const zMid = side * p.halfTreadW * 0.56;
+          const uMid = u0 + p.actualPitch * 0.5;
+          const dPoly = [
+            [-dH * 0.46, -side * dW * 0.45],
+            [ dH * 0.46, -side * dW * 0.45],
+            [ dH * 0.36,  side * dW * 0.45],
+            [-dH * 0.36,  side * dW * 0.45]
+          ];
+          addExtrudedPoly(dPoly, uMid, zMid, p.lugHeight * 0.95);
+        }
+
+        // 4. Staggered shoulder lugs + optional side-biters
+        for (const side of [-1, 1]) {
+          for (const idx of [0, 1]) {
+            const uLug = u0 + (idx === 0 ? 0 : p.actualPitch * 0.5);
+            const zLug = side * p.halfTreadW * 0.84;
+            const shPoly = [
+              [-shLen * 0.48, -side * shWid * 0.48],
+              [ shLen * 0.48, -side * shWid * 0.48],
+              [ shLen * 0.40,  side * shWid * 0.42],
+              [-shLen * 0.40,  side * shWid * 0.42]
+            ];
+            addExtrudedPoly(shPoly, uLug, zLug, p.lugHeight * 0.96);
+
+            if (p.includeSidebiters) {
+              const sbPoly = [
+                [-shLen * 0.25, -side * shWid * 0.16],
+                [ shLen * 0.25, -side * shWid * 0.16],
+                [ shLen * 0.22,  side * shWid * 0.16],
+                [-shLen * 0.22,  side * shWid * 0.16]
+              ];
+              addExtrudedPoly(sbPoly, uLug + p.actualPitch * 0.10, side * p.halfTreadW * 1.04, p.lugHeight * 0.55);
+            }
+          }
+        }
+      }
+
+      return tris;
+    }
+
+    function trianglesToBinarySTL(tris, title = "Parametric Tire") {
+      const triCount = tris.length;
+      const buffer = new ArrayBuffer(84 + triCount * 50);
+      const view = new DataView(buffer);
+
+      for (let i = 0; i < 80; i++) {
+        view.setUint8(i, i < title.length ? title.charCodeAt(i) : 32);
+      }
+      view.setUint32(80, triCount, true);
+
+      let offset = 84;
+      for (let i = 0; i < triCount; i++) {
+        const [a, b, c] = tris[i];
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        view.setFloat32(offset + 0, nx, true);
+        view.setFloat32(offset + 4, ny, true);
+        view.setFloat32(offset + 8, nz, true);
+        view.setFloat32(offset + 12, a[0], true);
+        view.setFloat32(offset + 16, a[1], true);
+        view.setFloat32(offset + 20, a[2], true);
+        view.setFloat32(offset + 24, b[0], true);
+        view.setFloat32(offset + 28, b[1], true);
+        view.setFloat32(offset + 32, b[2], true);
+        view.setFloat32(offset + 36, c[0], true);
+        view.setFloat32(offset + 40, c[1], true);
+        view.setFloat32(offset + 44, c[2], true);
+        view.setUint16(offset + 48, 0, true);
+        offset += 50;
+      }
+
+      return buffer;
+    }
+
+    els.exportBtn.addEventListener("click", () => {
+      els.exportBtn.disabled = true;
+      els.statusNote.textContent = "Building tire mesh and STL file...";
+      setTimeout(() => {
+        try {
+          const p = getParams();
+          const tris = buildTireTriangles(p);
+          const stlBuffer = trianglesToBinarySTL(tris, `Tire_${p.W}_${p.A}_R${p.D}`);
+          const blob = new Blob([stlBuffer], { type: "application/octet-stream" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          const rimStr = Number.isInteger(p.D) ? p.D : p.D.toFixed(1);
+          a.href = url;
+          a.download = `tire_${p.W}-${p.A}R${rimStr}_${p.stlScale.toFixed(2)}x.stl`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          els.statusNote.textContent = `Downloaded ${tris.length.toLocaleString()} triangles (${(stlBuffer.byteLength / 1024).toFixed(0)} KB).`;
+        } catch (err) {
+          els.statusNote.textContent = `Export failed: ${err.message}`;
+        } finally {
+          els.exportBtn.disabled = false;
+        }
+      }, 20);
+    });
+
+    document.querySelectorAll("input").forEach((inp) => {
+      inp.addEventListener("input", draw);
+      inp.addEventListener("change", draw);
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        els.width.value = btn.dataset.w;
+        els.aspect.value = btn.dataset.a;
+        els.rim.value = btn.dataset.r;
+        draw();
+      });
+    });
+
+    els.tabTread.addEventListener("click", () => {
+      activeView = "tread";
+      els.tabTread.classList.add("active");
+      els.tabSide.classList.remove("active");
+      draw();
+    });
+
+    els.tabSide.addEventListener("click", () => {
+      activeView = "side";
+      els.tabSide.classList.add("active");
+      els.tabTread.classList.remove("active");
+      draw();
+    });
+
+    window.addEventListener("resize", draw);
+    draw();
+  </script>
+</body>
+</html>

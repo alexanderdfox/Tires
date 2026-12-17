@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <style>
+      .groove { fill: #181a1c; }
+      .rubber { fill: #4a4f55; }
+      .rubber-hi { fill: #585e65; }
+      .bridge { stroke: #4a4f55; stroke-linecap: round; fill: none; }
+      .sipe { stroke: #181a1c; stroke-width: 2.5; fill: none; stroke-linecap: round; }
+      .sipe-thin { stroke: #181a1c; stroke-width: 1.8; fill: none; stroke-linecap: round; }
+    </style>
+
+    
+    <g id="tread-ring">
+      <circle cx="0" cy="0" r="42" class="rubber" />
+      <circle cx="0" cy="0" r="39" class="rubber-hi" />
+      <line x1="0" y1="-42" x2="0" y2="-17" class="sipe" />
+      <line x1="0" y1="17" x2="0" y2="42" class="sipe" />
+      <line x1="-42" y1="0" x2="-17" y2="0" class="sipe" />
+      <line x1="17" y1="0" x2="42" y2="0" class="sipe" />
+      <circle cx="0" cy="0" r="17" class="groove" />
+    </g>
+
+    
+    <g id="left-shoulder">
+      <path d="M 10,8 L 105,8 Q 112,8 112,15 L 112,62 Q 112,69 105,69 L 10,69 Z" class="rubber" />
+      <path d="M 35,24 L 88,24 Q 96,24 96,38.5 Q 96,53 88,53 L 35,53" class="sipe" />
+      <line x1="10" y1="38.5" x2="55" y2="38.5" class="sipe-thin" />
+
+      <path d="M 10,83 L 98,83 Q 106,83 106,91 L 106,136 Q 106,144 98,144 L 10,144 Z" class="rubber" />
+      <path d="M 35,99 L 82,99 Q 90,99 90,113.5 Q 90,128 82,128 L 35,128" class="sipe" />
+      <line x1="10" y1="113.5" x2="55" y2="113.5" class="sipe-thin" />
+
+      <polygon points="118,98 136,113.5 118,129" class="rubber" />
+    </g>
+
+    
+    <g id="right-shoulder">
+      <path d="M 590,8 L 502,8 Q 494,8 494,15 L 494,62 Q 494,69 502,69 L 590,69 Z" class="rubber" />
+      <path d="M 565,24 L 518,24 Q 510,24 510,38.5 Q 510,53 518,53 L 565,53" class="sipe" />
+      <line x1="590" y1="38.5" x2="545" y2="38.5" class="sipe-thin" />
+
+      <path d="M 590,83 L 495,83 Q 488,83 488,91 L 488,136 Q 488,144 495,144 L 590,144 Z" class="rubber" />
+      <path d="M 565,99 L 512,99 Q 504,99 504,113.5 Q 504,128 512,128 L 565,128" class="sipe" />
+      <line x1="590" y1="113.5" x2="545" y2="113.5" class="sipe-thin" />
+
+      <polygon points="482,23 464,38.5 482,54" class="rubber" />
+    </g>
+
+    
+    <g id="bridge-pitch">
+      
+      <line x1="108" y1="38.5" x2="185" y2="38.5" class="bridge" stroke-width="20" />
+      <line x1="492" y1="113.5" x2="415" y2="113.5" class="bridge" stroke-width="20" />
+
+      
+      <line x1="185" y1="0" x2="185" y2="150" class="bridge" stroke-width="22" />
+      <line x1="300" y1="0" x2="300" y2="150" class="bridge" stroke-width="22" />
+      <line x1="415" y1="0" x2="415" y2="150" class="bridge" stroke-width="22" />
+
+      
+      <line x1="185" y1="38.5" x2="300" y2="113.5" class="bridge" stroke-width="20" />
+      <line x1="185" y1="38.5" x2="300" y2="-36.5" class="bridge" stroke-width="20" />
+      <line x1="415" y1="113.5" x2="300" y2="38.5" class="bridge" stroke-width="20" />
+      <line x1="415" y1="113.5" x2="300" y2="188.5" class="bridge" stroke-width="20" />
+    </g>
+
+    
+    <g id="ring-pitch">
+      <use href="#tread-ring" x="185" y="38.5" />
+      <use href="#tread-ring" x="300" y="113.5" />
+      <use href="#tread-ring" x="415" y="113.5" />
+    </g>
+  </defs>
+
+  
+  <g id="layer-grooves">
+    <rect width="600" height="600" class="groove" />
+  </g>
+
+  
+  <g id="layer-bridges">
+    <use href="#bridge-pitch" x="0" y="-150" />
+    <use href="#bridge-pitch" x="0" y="0" />
+    <use href="#bridge-pitch" x="0" y="150" />
+    <use href="#bridge-pitch" x="0" y="300" />
+    <use href="#bridge-pitch" x="0" y="450" />
+    <use href="#bridge-pitch" x="0" y="600" />
+  </g>
+
+  
+  <g id="layer-shoulders">
+    <use href="#left-shoulder" x="0" y="-150" />
+    <use href="#right-shoulder" x="0" y="-150" />
+    <use href="#left-shoulder" x="0" y="0" />
+    <use href="#right-shoulder" x="0" y="0" />
+    <use href="#left-shoulder" x="0" y="150" />
+    <use href="#right-shoulder" x="0" y="150" />
+    <use href="#left-shoulder" x="0" y="300" />
+    <use href="#right-shoulder" x="0" y="300" />
+    <use href="#left-shoulder" x="0" y="450" />
+    <use href="#right-shoulder" x="0" y="450" />
+  </g>
+
+  
+  <g id="layer-rings">
+    <use href="#ring-pitch" x="0" y="-150" />
+    <use href="#ring-pitch" x="0" y="0" />
+    <use href="#ring-pitch" x="0" y="150" />
+    <use href="#ring-pitch" x="0" y="300" />
+    <use href="#ring-pitch" x="0" y="450" />
+    <use href="#ring-pitch" x="0" y="600" />
+  </g>
+</svg>

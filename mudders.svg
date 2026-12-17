@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    
+    <pattern id="inverse-tread" width="600" height="150" patternUnits="userSpaceOnUse">
+      
+      
+      <rect width="600" height="150" fill="#52565c" />
+
+      
+      <g fill="#18191b" stroke="#18191b" stroke-linejoin="round" stroke-linecap="round">
+        
+        
+        <rect x="172" y="0" width="16" height="150" />
+        
+        <line x1="180" y1="37.5" x2="300" y2="0" stroke-width="14" />
+        <line x1="180" y1="37.5" x2="300" y2="75" stroke-width="14" />
+
+        
+        <rect x="292" y="0" width="16" height="150" />
+        
+        <polyline points="300,0 365,37.5 300,75" fill="none" stroke-width="14" />
+        <polyline points="300,75 365,112.5 300,150" fill="none" stroke-width="14" />
+        
+        <line x1="420" y1="112.5" x2="300" y2="75" stroke-width="14" />
+        <line x1="420" y1="112.5" x2="300" y2="150" stroke-width="14" />
+
+        
+        <rect x="412" y="0" width="16" height="150" />
+
+        
+        
+        <rect x="110" y="30" width="65" height="15" />
+        <rect x="10" y="10" width="100" height="55" rx="8" />
+        
+        <rect x="10" y="85" width="100" height="55" rx="8" />
+        <polygon points="120,98 136,112.5 120,127" />
+
+        
+        
+        <rect x="490" y="10" width="100" height="55" rx="8" />
+        <polygon points="480,23 464,37.5 480,52" />
+        
+        <rect x="425" y="105" width="65" height="15" />
+        <rect x="490" y="85" width="100" height="55" rx="8" />
+
+        
+        
+        <circle cx="180" cy="37.5" r="42" />
+        
+        <circle cx="300" cy="0" r="42" />
+        <circle cx="300" cy="75" r="42" />
+        <circle cx="300" cy="150" r="42" />
+        
+        <circle cx="420" cy="112.5" r="42" />
+      </g>
+
+      
+      <g fill="#52565c" stroke="#52565c" stroke-linecap="round">
+        
+        
+        <path d="M 10,24 L 85,24 C 95,24 95,51 85,51 L 10,51" fill="none" stroke-width="5" />
+        <line x1="10" y1="37.5" x2="75" y2="37.5" stroke-width="5" />
+        
+        <path d="M 10,99 L 85,99 C 95,99 95,126 85,126 L 10,126" fill="none" stroke-width="5" />
+        <line x1="10" y1="112.5" x2="75" y2="112.5" stroke-width="5" />
+
+        
+        <path d="M 590,24 L 515,24 C 505,24 505,51 515,51 L 590,51" fill="none" stroke-width="5" />
+        <line x1="590" y1="37.5" x2="525" y2="37.5" stroke-width="5" />
+
+        <path d="M 590,99 L 515,99 C 505,99 505,126 515,126 L 590,126" fill="none" stroke-width="5" />
+        <line x1="590" y1="112.5" x2="525" y2="112.5" stroke-width="5" />
+
+        
+        
+        <circle cx="180" cy="37.5" r="16" />
+        <line x1="136" y1="37.5" x2="224" y2="37.5" stroke-width="3" />
+        <line x1="180" y1="-6.5" x2="180" y2="81.5" stroke-width="3" />
+
+        
+        <circle cx="300" cy="0" r="16" />
+        <line x1="256" y1="0" x2="344" y2="0" stroke-width="3" />
+        <line x1="300" y1="-44" x2="300" y2="44" stroke-width="3" />
+
+        <circle cx="300" cy="150" r="16" />
+        <line x1="256" y1="150" x2="344" y2="150" stroke-width="3" />
+        <line x1="300" y1="106" x2="300" y2="194" stroke-width="3" />
+
+        
+        <circle cx="300" cy="75" r="16" />
+        <line x1="256" y1="75" x2="344" y2="75" stroke-width="3" />
+        <line x1="300" y1="31" x2="300" y2="119" stroke-width="3" />
+
+        
+        <circle cx="420" cy="112.5" r="16" />
+        <line x1="376" y1="112.5" x2="464" y2="112.5" stroke-width="3" />
+        <line x1="420" y1="68.5" x2="420" y2="156.5" stroke-width="3" />
+      </g>
+
+    </pattern>
+  </defs>
+
+  
+  <rect width="600" height="600" fill="url(#inverse-tread)" />
+</svg>
