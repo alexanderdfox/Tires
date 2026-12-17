@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Parametric Tire Studio — Accurate Tread &amp; STL Export</title>
+  <title>Parametric Tire Studio — Car &amp; Wheelchair STL Exporter</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -24,7 +24,7 @@
       background: var(--bg);
       color: var(--text);
       display: grid;
-      grid-template-columns: 350px 1fr;
+      grid-template-columns: 360px 1fr;
       min-height: 100vh;
     }
 
@@ -44,6 +44,30 @@
 
     h1 { font-size: 1.05rem; margin: 0 0 4px; }
     .subtitle { font-size: 0.78rem; color: var(--muted); margin: 0; }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--panel-2);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .mode-btn {
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 6px;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #081018;
+    }
 
     .size-badge {
       background: var(--panel-2);
@@ -117,7 +141,7 @@
       color: var(--text);
       border: 1px solid var(--border);
       padding: 5px 8px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
     }
 
     button.preset-btn:hover { border-color: var(--accent); background: #242b38; }
@@ -182,13 +206,19 @@
 
     canvas { width: 100%; height: 100%; display: block; }
     .caption { font-size: 0.78rem; color: var(--muted); }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <aside>
     <div>
       <h1>Parametric Tire Studio</h1>
-      <p class="subtitle">Hexagram, D-block &amp; slotted shoulder tread + STL export</p>
+      <p class="subtitle">Car &amp; Wheelchair sizes with hexagram tread + STL export</p>
+    </div>
+
+    <div class="mode-switch" role="tablist">
+      <button class="mode-btn active" id="modeCar" type="button">Car Tire</button>
+      <button class="mode-btn" id="modeWheelchair" type="button">Wheelchair Tire</button>
     </div>
 
     <div class="size-badge">
@@ -196,57 +226,90 @@
       <div class="size-metrics" id="metricsLabel"></div>
     </div>
 
-    <button class="export-btn" id="exportStlBtn">Download 3D Printable (.STL)</button>
+    <button class="export-btn" id="exportStlBtn" type="button">Download 3D Printable (.STL)</button>
     <div class="status-note" id="statusNote">Ready to export binary STL in mm.</div>
 
-    <fieldset>
-      <legend>Quick Presets</legend>
-      <div class="presets">
-        <button class="preset-btn" data-w="175" data-a="65" data-r="14">175/65R14</button>
-        <button class="preset-btn" data-w="205" data-a="55" data-r="16">205/55R16</button>
-        <button class="preset-btn" data-w="265" data-a="70" data-r="17">265/70R17</button>
-        <button class="preset-btn" data-w="315" data-a="70" data-r="17">315/70R17</button>
-        <button class="preset-btn" data-w="355" data-a="65" data-r="20">355/65R20</button>
-      </div>
-    </fieldset>
+    <!-- Car Controls -->
+    <div id="carControls">
+      <fieldset>
+        <legend>Car Presets</legend>
+        <div class="presets">
+          <button class="preset-btn car-preset" data-w="175" data-a="65" data-r="14" type="button">175/65R14</button>
+          <button class="preset-btn car-preset" data-w="205" data-a="55" data-r="16" type="button">205/55R16</button>
+          <button class="preset-btn car-preset" data-w="265" data-a="70" data-r="17" type="button">265/70R17</button>
+          <button class="preset-btn car-preset" data-w="315" data-a="70" data-r="17" type="button">315/70R17</button>
+          <button class="preset-btn car-preset" data-w="355" data-a="65" data-r="20" type="button">355/65R20</button>
+        </div>
+      </fieldset>
+
+      <fieldset style="margin-top: 12px;">
+        <legend>Car Size (W/AR R Rim)</legend>
+        <div class="control">
+          <label>Section Width <span class="val" id="carWVal">265 mm</span></label>
+          <input id="carWidthInput" type="range" min="135" max="405" step="5" value="265" />
+        </div>
+        <div class="control">
+          <label>Aspect Ratio <span class="val" id="carAVal">70 %</span></label>
+          <input id="carAspectInput" type="range" min="25" max="95" step="5" value="70" />
+        </div>
+        <div class="control">
+          <label>Rim Diameter <span class="val" id="carRVal">17 in</span></label>
+          <input id="carRimInput" type="range" min="12" max="26" step="0.5" value="17" />
+        </div>
+      </fieldset>
+    </div>
+
+    <!-- Wheelchair Controls -->
+    <div id="wcControls" class="hidden">
+      <fieldset>
+        <legend>Wheelchair Presets (ETRTO)</legend>
+        <div class="presets">
+          <button class="preset-btn wc-preset" data-w="25" data-bsd="501" data-prof="92" type="button">25-501 (22")</button>
+          <button class="preset-btn wc-preset" data-w="25" data-bsd="540" data-prof="95" type="button">25-540 (24"x1")</button>
+          <button class="preset-btn wc-preset" data-w="37" data-bsd="540" data-prof="92" type="button">37-540 (24"x1-3/8")</button>
+          <button class="preset-btn wc-preset" data-w="25" data-bsd="559" data-prof="95" type="button">25-559 (25"x1")</button>
+          <button class="preset-btn wc-preset" data-w="25" data-bsd="590" data-prof="95" type="button">25-590 (26"x1")</button>
+        </div>
+      </fieldset>
+
+      <fieldset style="margin-top: 12px;">
+        <legend>Wheelchair Size (ETRTO W-BSD)</legend>
+        <div class="control">
+          <label>Tire Width <span class="val" id="wcWVal">25 mm</span></label>
+          <input id="wcWidthInput" type="range" min="18" max="55" step="1" value="25" />
+        </div>
+        <div class="control">
+          <label>Bead Seat Dia (BSD) <span class="val" id="wcBsdVal">540 mm</span></label>
+          <input id="wcBsdInput" type="range" min="451" max="622" step="1" value="540" />
+        </div>
+        <div class="control">
+          <label>Section Height Ratio <span class="val" id="wcProfVal">95 %</span></label>
+          <input id="wcProfInput" type="range" min="70" max="115" step="1" value="95" />
+        </div>
+      </fieldset>
+    </div>
 
     <fieldset>
-      <legend>Tire Size &amp; Scale</legend>
+      <legend>Scale &amp; Tread</legend>
       <div class="control">
-        <label>Section Width <span class="val" id="wVal">265 mm</span></label>
-        <input id="widthInput" type="range" min="135" max="405" step="5" value="265" />
+        <label>STL Scale (1.0 = 1:1 mm) <span class="val" id="scaleVal">0.20x</span></label>
+        <input id="scaleInput" type="range" min="0.05" max="1.0" step="0.05" value="0.20" />
       </div>
-      <div class="control">
-        <label>Aspect Ratio <span class="val" id="aVal">70 %</span></label>
-        <input id="aspectInput" type="range" min="25" max="95" step="5" value="70" />
-      </div>
-      <div class="control">
-        <label>Rim Diameter <span class="val" id="rVal">17 in</span></label>
-        <input id="rimInput" type="range" min="12" max="26" step="0.5" value="17" />
-      </div>
-      <div class="control">
-        <label>STL Scale (1.0 = 1:1 mm) <span class="val" id="scaleVal">0.15x</span></label>
-        <input id="scaleInput" type="range" min="0.05" max="1.0" step="0.05" value="0.15" />
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Tread &amp; Mesh Quality</legend>
       <div class="control">
         <label>Tread Width Ratio <span class="val" id="twVal">0.82</span></label>
         <input id="treadRatioInput" type="range" min="0.60" max="0.94" step="0.01" value="0.82" />
       </div>
       <div class="control">
-        <label>Target Pitch <span class="val" id="pitchVal">76 mm</span></label>
-        <input id="pitchInput" type="range" min="35" max="130" step="1" value="76" />
+        <label>Target Pitch <span class="val" id="pitchVal">52 mm</span></label>
+        <input id="pitchInput" type="range" min="20" max="120" step="1" value="52" />
       </div>
       <div class="control">
-        <label>Lug Relief Height <span class="val" id="lugVal">9.0 mm</span></label>
-        <input id="lugInput" type="range" min="2" max="22" step="0.5" value="9.0" />
+        <label>Lug Relief Height <span class="val" id="lugVal">5.5 mm</span></label>
+        <input id="lugInput" type="range" min="1.5" max="18" step="0.5" value="5.5" />
       </div>
       <div class="control">
-        <label>Circumferential Segments <span class="val" id="segVal">72</span></label>
-        <input id="segInput" type="range" min="36" max="144" step="4" value="72" />
+        <label>Circumferential Segments <span class="val" id="segVal">80</span></label>
+        <input id="segInput" type="range" min="36" max="144" step="4" value="80" />
       </div>
       <label class="checkbox-row">
         <input id="sidebiterInput" type="checkbox" checked />
@@ -258,8 +321,8 @@
   <main>
     <div class="toolbar">
       <div class="view-tabs">
-        <button class="tab-btn active" id="tabTread">Tread Contact View</button>
-        <button class="tab-btn" id="tabSide">Sidewall &amp; Rim View</button>
+        <button class="tab-btn active" id="tabTread" type="button">Tread Contact View</button>
+        <button class="tab-btn" id="tabSide" type="button">Sidewall &amp; Rim View</button>
       </div>
       <div class="caption" id="repeatsInfo"></div>
     </div>
@@ -273,23 +336,38 @@
     const MM_PER_INCH = 25.4;
 
     const els = {
-      width: document.getElementById("widthInput"),
-      aspect: document.getElementById("aspectInput"),
-      rim: document.getElementById("rimInput"),
+      modeCar: document.getElementById("modeCar"),
+      modeWheelchair: document.getElementById("modeWheelchair"),
+      carControls: document.getElementById("carControls"),
+      wcControls: document.getElementById("wcControls"),
+
+      carWidth: document.getElementById("carWidthInput"),
+      carAspect: document.getElementById("carAspectInput"),
+      carRim: document.getElementById("carRimInput"),
+      carWVal: document.getElementById("carWVal"),
+      carAVal: document.getElementById("carAVal"),
+      carRVal: document.getElementById("carRVal"),
+
+      wcWidth: document.getElementById("wcWidthInput"),
+      wcBsd: document.getElementById("wcBsdInput"),
+      wcProf: document.getElementById("wcProfInput"),
+      wcWVal: document.getElementById("wcWVal"),
+      wcBsdVal: document.getElementById("wcBsdVal"),
+      wcProfVal: document.getElementById("wcProfVal"),
+
       scale: document.getElementById("scaleInput"),
       treadRatio: document.getElementById("treadRatioInput"),
       pitch: document.getElementById("pitchInput"),
       lug: document.getElementById("lugInput"),
       seg: document.getElementById("segInput"),
       sidebiters: document.getElementById("sidebiterInput"),
-      wVal: document.getElementById("wVal"),
-      aVal: document.getElementById("aVal"),
-      rVal: document.getElementById("rVal"),
+
       scaleVal: document.getElementById("scaleVal"),
       twVal: document.getElementById("twVal"),
       pitchVal: document.getElementById("pitchVal"),
       lugVal: document.getElementById("lugVal"),
       segVal: document.getElementById("segVal"),
+
       sizeLabel: document.getElementById("sizeLabel"),
       metricsLabel: document.getElementById("metricsLabel"),
       repeatsInfo: document.getElementById("repeatsInfo"),
@@ -300,12 +378,29 @@
       canvas: document.getElementById("tireCanvas")
     };
 
-    let activeView = "tread";
+    let vehicleMode = "car"; // "car" | "wheelchair"
+    let activeView = "tread"; // "tread" | "side"
+
+    function setVehicleMode(nextMode) {
+      vehicleMode = nextMode;
+      const isCar = nextMode === "car";
+      els.modeCar.classList.toggle("active", isCar);
+      els.modeWheelchair.classList.toggle("active", !isCar);
+      els.carControls.classList.toggle("hidden", !isCar);
+      els.wcControls.classList.toggle("hidden", isCar);
+
+      // Tune default pitch & lug relief to match typical tire scale
+      if (isCar) {
+        els.pitch.value = "76";
+        els.lug.value = "9.0";
+      } else {
+        els.pitch.value = "44";
+        els.lug.value = "4.5";
+      }
+      draw();
+    }
 
     function getParams() {
-      const W = parseFloat(els.width.value);
-      const A = parseFloat(els.aspect.value);
-      const D = parseFloat(els.rim.value);
       const stlScale = parseFloat(els.scale.value);
       const treadRatio = parseFloat(els.treadRatio.value);
       const targetPitch = parseFloat(els.pitch.value);
@@ -313,8 +408,27 @@
       const circSegments = parseInt(els.seg.value, 10);
       const includeSidebiters = els.sidebiters.checked;
 
-      const rRim = (D * MM_PER_INCH) / 2;
-      const hSide = W * (A / 100);
+      let W, rRim, hSide, sizeCode, fileTag;
+
+      if (vehicleMode === "car") {
+        W = parseFloat(els.carWidth.value);
+        const A = parseFloat(els.carAspect.value);
+        const D = parseFloat(els.carRim.value);
+        rRim = (D * MM_PER_INCH) / 2;
+        hSide = W * (A / 100);
+        const rimStr = Number.isInteger(D) ? D : D.toFixed(1);
+        sizeCode = `${W}/${A}R${rimStr}`;
+        fileTag = `car_${W}-${A}R${rimStr}`;
+      } else {
+        W = parseFloat(els.wcWidth.value);
+        const bsd = parseFloat(els.wcBsd.value);
+        const prof = parseFloat(els.wcProf.value);
+        rRim = bsd / 2;
+        hSide = W * (prof / 100);
+        sizeCode = `${W}-${bsd}`;
+        fileTag = `wheelchair_${W}-${bsd}`;
+      }
+
       const rOuter = rRim + hSide;
       const outerDiameter = rOuter * 2;
       const circumference = 2 * Math.PI * rOuter;
@@ -323,32 +437,37 @@
       const treadW = W * treadRatio;
       const halfTreadW = treadW / 2;
       const halfW = W / 2;
-      const wallThickness = Math.max(6, Math.min(18, hSide * 0.14));
+      const wallThickness = Math.max(4, Math.min(18, hSide * 0.16));
 
       return {
-        W, A, D, stlScale, treadRatio, targetPitch, lugHeight, circSegments, includeSidebiters,
-        rRim, hSide, rOuter, outerDiameter, circumference, numRepeats, actualPitch,
-        treadW, halfTreadW, halfW, wallThickness
+        vehicleMode, sizeCode, fileTag, W, rRim, hSide, rOuter, outerDiameter,
+        circumference, numRepeats, actualPitch, treadW, halfTreadW, halfW,
+        wallThickness, stlScale, treadRatio, targetPitch, lugHeight, circSegments,
+        includeSidebiters
       };
     }
 
     function updateReadouts(p) {
-      els.wVal.textContent = `${p.W} mm`;
-      els.aVal.textContent = `${p.A} %`;
-      els.rVal.textContent = `${p.D} in`;
+      els.carWVal.textContent = `${els.carWidth.value} mm`;
+      els.carAVal.textContent = `${els.carAspect.value} %`;
+      els.carRVal.textContent = `${els.carRim.value} in`;
+
+      els.wcWVal.textContent = `${els.wcWidth.value} mm`;
+      els.wcBsdVal.textContent = `${els.wcBsd.value} mm`;
+      els.wcProfVal.textContent = `${els.wcProf.value} %`;
+
       els.scaleVal.textContent = `${p.stlScale.toFixed(2)}x`;
       els.twVal.textContent = p.treadRatio.toFixed(2);
       els.pitchVal.textContent = `${p.targetPitch} mm`;
       els.lugVal.textContent = `${p.lugHeight.toFixed(1)} mm`;
       els.segVal.textContent = `${p.circSegments}`;
 
-      const rimStr = Number.isInteger(p.D) ? p.D : p.D.toFixed(1);
-      els.sizeLabel.textContent = `${p.W}/${p.A}R${rimStr}`;
+      els.sizeLabel.textContent = p.sizeCode;
       els.metricsLabel.innerHTML =
-        `OD: <b>${(p.outerDiameter * p.stlScale).toFixed(1)} mm</b><br>` +
-        `W: <b>${(p.W * p.stlScale).toFixed(1)} mm</b>`;
+        `STL OD: <b>${(p.outerDiameter * p.stlScale).toFixed(1)} mm</b><br>` +
+        `STL W: <b>${(p.W * p.stlScale).toFixed(1)} mm</b>`;
       els.repeatsInfo.textContent =
-        `${p.numRepeats} tread cycles • Pitch ${p.actualPitch.toFixed(1)} mm • STL OD ${(p.outerDiameter * p.stlScale).toFixed(1)} mm`;
+        `${p.numRepeats} tread cycles • Pitch ${p.actualPitch.toFixed(1)} mm • Real OD ${p.outerDiameter.toFixed(0)} mm`;
     }
 
     // --- 2D Canvas Drawing ---
@@ -436,11 +555,13 @@
     }
 
     function renderTreadView(ctx, w, h, p) {
-      const maxTireDrawW = Math.min(w * 0.56, 360);
-      const scale = maxTireDrawW / p.W;
-      const drawW = p.W * scale;
-      const halfTread = p.halfTreadW * scale;
-      const pitchPx = Math.max(48, Math.min(115, p.actualPitch * scale));
+      const maxTireDrawW = Math.min(w * 0.56, p.vehicleMode === "wheelchair" ? 190 : 360);
+      const minTireDrawW = p.vehicleMode === "wheelchair" ? 86 : 160;
+      const scale = Math.max(minTireDrawW / p.W, maxTireDrawW / p.W);
+      const drawW = Math.min(w * 0.72, p.W * scale);
+      const drawScale = drawW / p.W;
+      const halfTread = p.halfTreadW * drawScale;
+      const pitchPx = Math.max(44, Math.min(115, p.actualPitch * drawScale));
       const visibleCycles = Math.ceil(h / pitchPx) + 2;
       const cx = w / 2;
 
@@ -458,8 +579,6 @@
       for (let i = -1; i < visibleCycles; i++) {
         const y0 = i * pitchPx;
         drawHexagramMotif(ctx, cx, y0, starR, "#323844", "#111419");
-
-        // Linking diamond between stars
         ctx.fillStyle = "#2b303b";
         drawPolygon(ctx, cx, y0 + pitchPx * 0.5, starR * 0.24, 4, Math.PI / 4);
 
@@ -486,8 +605,8 @@
       const scale = (Math.min(w, h) * 0.42) / p.rOuter;
       const rOutPx = p.rOuter * scale;
       const rRimPx = p.rRim * scale;
-      const wallPx = Math.max(6, p.wallThickness * scale);
-      const lugPx = Math.max(3, p.lugHeight * scale);
+      const wallPx = Math.max(5, p.wallThickness * scale);
+      const lugPx = Math.max(2.5, p.lugHeight * scale);
 
       ctx.beginPath();
       ctx.arc(cx, cy, rOutPx, 0, Math.PI * 2);
@@ -537,7 +656,7 @@
       ctx.restore();
     }
 
-    // --- 3D Mesh Builder (Extruded 2D Profiles Mapped Around Carcass) ---
+    // --- 3D Mesh Builder & Binary STL Writer ---
     function buildTireTriangles(p) {
       const tris = [];
       const s = p.stlScale;
@@ -556,20 +675,19 @@
         pushTri(a, c, d);
       }
 
-      // 1. Hollow Carcass
-      const rBeadTop = p.rRim + Math.min(14, p.hSide * 0.14);
-      const rBeadBot = p.rRim - 1.5;
+      const rBeadTop = p.rRim + Math.min(12, p.hSide * 0.14);
+      const rBeadBot = p.rRim - 1.2;
       const rBase = p.rOuter - p.lugHeight * 0.35;
-      const rCr = p.rOuter + 1.5 - p.lugHeight * 0.25;
+      const rCr = p.rOuter + 1.2 - p.lugHeight * 0.25;
       const zBead = p.halfW * 0.78;
-      const zSide = p.halfW * 1.06;
+      const zSide = p.halfW * 1.05;
       const zSh = p.halfTreadW;
-      const wt = p.wallThickness;
+      const wt = Math.min(p.wallThickness, (p.rOuter - p.rRim) * 0.45);
 
       const profile = [
         [rBase,  zSh],
         [rCr,  zSh * 0.5],
-        [rCr + 0.5, 0],
+        [rCr + 0.4, 0],
         [rCr, -zSh * 0.5],
         [rBase, -zSh],
         [(p.rRim + p.rOuter) * 0.5, -zSide],
@@ -577,10 +695,10 @@
         [rBeadBot, -zBead * 0.94],
         [rBeadBot, -zBead * 0.82],
         [rBeadTop + wt * 0.4, -zBead * 0.80],
-        [Math.max(rBeadBot + 2, (p.rRim + p.rOuter) * 0.5 - wt), -Math.max(0, zSide - wt)],
-        [Math.max(rBeadBot + 2, p.rOuter - wt), -zSh * 0.92],
-        [Math.max(rBeadBot + 2, p.rOuter - wt),  zSh * 0.92],
-        [Math.max(rBeadBot + 2, (p.rRim + p.rOuter) * 0.5 - wt),  Math.max(0, zSide - wt)],
+        [Math.max(rBeadBot + 1.5, (p.rRim + p.rOuter) * 0.5 - wt), -Math.max(0, zSide - wt)],
+        [Math.max(rBeadBot + 1.5, p.rOuter - wt), -zSh * 0.92],
+        [Math.max(rBeadBot + 1.5, p.rOuter - wt),  zSh * 0.92],
+        [Math.max(rBeadBot + 1.5, (p.rRim + p.rOuter) * 0.5 - wt),  Math.max(0, zSide - wt)],
         [rBeadTop + wt * 0.4,  zBead * 0.80],
         [rBeadBot,  zBead * 0.82],
         [rBeadBot,  zBead * 0.94],
@@ -605,15 +723,12 @@
         }
       }
 
-      // Helper to extrude any convex/star polygon given as 2D points [uOffset, zOffset]
-      // embedded into rBase and rising to rBase + height
       function addExtrudedPoly(poly2D, uCenter, zCenter, height) {
         const n = poly2D.length;
         if (n < 3) return;
-        const r0 = rBase - 1.0;
+        const r0 = rBase - 0.8;
         const r1 = rBase + height;
 
-        // Centroid in 2D for fan triangulation on top/bottom caps
         let cu = 0, cz = 0;
         for (const [du, dz] of poly2D) {
           cu += du;
@@ -641,11 +756,8 @@
           const tA = mapPt(uA, zA, r1);
           const tB = mapPt(uB, zB, r1);
 
-          // Side wall
           pushQuad(bA, bB, tB, tA);
-          // Top cap
           pushTri(cTop, tA, tB);
-          // Bottom cap
           pushTri(cBot, bB, bA);
         }
       }
@@ -668,14 +780,10 @@
       for (let k = 0; k < p.numRepeats; k++) {
         const u0 = k * p.actualPitch;
 
-        // 1. Hexagram star: two interlocking triangles
         addExtrudedPoly(regularPoly2D(0, 0, starR, 3, -Math.PI / 2), u0, 0, p.lugHeight);
         addExtrudedPoly(regularPoly2D(0, 0, starR, 3, Math.PI / 2), u0, 0, p.lugHeight);
-
-        // 2. Connector diamond between stars along circumference
         addExtrudedPoly(regularPoly2D(0, 0, starR * 0.26, 4, Math.PI / 4), u0 + p.actualPitch * 0.5, 0, p.lugHeight * 0.92);
 
-        // 3. Intermediate D-blocks (approximated as tapered/arched polygon)
         for (const side of [-1, 1]) {
           const zMid = side * p.halfTreadW * 0.56;
           const uMid = u0 + p.actualPitch * 0.5;
@@ -688,7 +796,6 @@
           addExtrudedPoly(dPoly, uMid, zMid, p.lugHeight * 0.95);
         }
 
-        // 4. Staggered shoulder lugs + optional side-biters
         for (const side of [-1, 1]) {
           for (const idx of [0, 1]) {
             const uLug = u0 + (idx === 0 ? 0 : p.actualPitch * 0.5);
@@ -764,13 +871,12 @@
         try {
           const p = getParams();
           const tris = buildTireTriangles(p);
-          const stlBuffer = trianglesToBinarySTL(tris, `Tire_${p.W}_${p.A}_R${p.D}`);
+          const stlBuffer = trianglesToBinarySTL(tris, p.fileTag);
           const blob = new Blob([stlBuffer], { type: "application/octet-stream" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
-          const rimStr = Number.isInteger(p.D) ? p.D : p.D.toFixed(1);
           a.href = url;
-          a.download = `tire_${p.W}-${p.A}R${rimStr}_${p.stlScale.toFixed(2)}x.stl`;
+          a.download = `${p.fileTag}_${p.stlScale.toFixed(2)}x.stl`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -784,16 +890,28 @@
       }, 20);
     });
 
+    els.modeCar.addEventListener("click", () => setVehicleMode("car"));
+    els.modeWheelchair.addEventListener("click", () => setVehicleMode("wheelchair"));
+
     document.querySelectorAll("input").forEach((inp) => {
       inp.addEventListener("input", draw);
       inp.addEventListener("change", draw);
     });
 
-    document.querySelectorAll(".preset-btn").forEach((btn) => {
+    document.querySelectorAll(".car-preset").forEach((btn) => {
       btn.addEventListener("click", () => {
-        els.width.value = btn.dataset.w;
-        els.aspect.value = btn.dataset.a;
-        els.rim.value = btn.dataset.r;
+        els.carWidth.value = btn.dataset.w;
+        els.carAspect.value = btn.dataset.a;
+        els.carRim.value = btn.dataset.r;
+        draw();
+      });
+    });
+
+    document.querySelectorAll(".wc-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        els.wcWidth.value = btn.dataset.w;
+        els.wcBsd.value = btn.dataset.bsd;
+        els.wcProf.value = btn.dataset.prof;
         draw();
       });
     });
