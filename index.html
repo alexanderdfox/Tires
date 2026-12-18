@@ -24,7 +24,7 @@
       background: var(--bg);
       color: var(--text);
       display: grid;
-      grid-template-columns: 360px 1fr;
+      grid-template-columns: 370px 1fr;
       min-height: 100vh;
     }
 
@@ -118,6 +118,25 @@
       cursor: pointer;
     }
 
+    select, textarea, input[type="file"] {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      padding: 6px 8px;
+      margin-top: 4px;
+    }
+
+    textarea {
+      min-height: 78px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+    }
+
     .checkbox-row {
       display: flex;
       align-items: center;
@@ -127,7 +146,12 @@
       cursor: pointer;
     }
 
-    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .presets, .inline-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
 
     button {
       font-family: inherit;
@@ -159,6 +183,27 @@
     button.export-btn:disabled { opacity: 0.6; cursor: wait; }
 
     .status-note { font-size: 0.76rem; color: var(--muted); min-height: 18px; line-height: 1.35; }
+    .spec-note { font-size: 0.72rem; color: var(--muted); line-height: 1.35; margin-top: 6px; }
+
+    .heightmap-preview-wrap {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+
+    .heightmap-preview-wrap canvas {
+      width: 72px;
+      height: 72px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #000;
+      flex-shrink: 0;
+    }
 
     main {
       display: flex;
@@ -213,7 +258,7 @@
   <aside>
     <div>
       <h1>Parametric Tire Studio</h1>
-      <p class="subtitle">Car &amp; Wheelchair sizes with hexagram tread + STL export</p>
+      <p class="subtitle">Car &amp; Wheelchair sizes with hexagram or SVG height-map tread + STL export</p>
     </div>
 
     <div class="mode-switch" role="tablist">
@@ -289,6 +334,63 @@
       </fieldset>
     </div>
 
+    <!-- Custom SVG Height Map Tread -->
+    <fieldset>
+      <legend>Tread Source &amp; SVG Height Map</legend>
+      <div class="control">
+        <label for="treadSourceSelect">Tread Generator</label>
+        <select id="treadSourceSelect">
+          <option value="hexagram">Built-in Hexagram Pattern</option>
+          <option value="svg">Custom SVG Grayscale Height Map</option>
+        </select>
+      </div>
+
+      <div id="svgHeightMapPanel" class="hidden">
+        <div class="control">
+          <label for="svgFileInput">Upload SVG Height Map</label>
+          <input id="svgFileInput" type="file" accept=".svg,image/svg+xml" />
+        </div>
+
+        <div class="inline-actions">
+          <button class="preset-btn" id="sampleChevronBtn" type="button">Sample: Chevron</button>
+          <button class="preset-btn" id="sampleRibsBtn" type="button">Sample: Terraced Ribs</button>
+          <button class="preset-btn" id="sampleDiamondBtn" type="button">Sample: Diamonds</button>
+        </div>
+
+        <div class="control">
+          <label for="svgMarkupInput">SVG Markup (0 = black valley, 255 = white peak)</label>
+          <textarea id="svgMarkupInput" spellcheck="false"></textarea>
+        </div>
+
+        <div class="control">
+          <label>Raster Grid Resolution <span class="val" id="hmResVal">128 px</span></label>
+          <input id="hmResInput" type="range" min="64" max="256" step="32" value="128" />
+        </div>
+
+        <div class="control">
+          <label>Width Subdivisions <span class="val" id="hmWidthSegVal">24</span></label>
+          <input id="hmWidthSegInput" type="range" min="12" max="48" step="2" value="24" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="hmInvertInput" type="checkbox" />
+          Invert grayscale (white = valley, black = peak)
+        </label>
+
+        <label class="checkbox-row">
+          <input id="hmShowRawPreviewInput" type="checkbox" checked />
+          Show grayscale map in Tread Contact View
+        </label>
+
+        <div class="heightmap-preview-wrap">
+          <canvas id="heightmapPreviewCanvas" width="128" height="128"></canvas>
+          <div class="spec-note" id="hmStatus">
+            Standardized spec: Rec. 709 luma of SVG rasterized on a #000000 base maps 0.0→0 mm and 1.0→Lug Relief.
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
     <fieldset>
       <legend>Scale &amp; Tread</legend>
       <div class="control">
@@ -335,6 +437,30 @@
   <script>
     const MM_PER_INCH = 25.4;
 
+    const SAMPLE_SVGS = {
+      chevron: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" fill="#000000"/>
+  <polygon points="0,48 128,136 256,48 256,112 128,200 0,112" fill="#787878"/>
+  <polygon points="0,68 128,156 256,68 256,102 128,190 0,102" fill="#d0d0d0"/>
+  <polygon points="0,84 128,172 256,84 256,96 128,184 0,96" fill="#ffffff"/>
+</svg>`,
+      ribs: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" fill="#000000"/>
+  <rect x="20" y="18" width="216" height="96" rx="14" fill="#666666"/>
+  <rect x="34" y="30" width="188" height="72" rx="10" fill="#b8b8b8"/>
+  <rect x="52" y="44" width="152" height="44" rx="6" fill="#ffffff"/>
+  <rect x="20" y="142" width="98" height="96" rx="12" fill="#888888"/>
+  <rect x="138" y="142" width="98" height="96" rx="12" fill="#e0e0e0"/>
+</svg>`,
+      diamond: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" fill="#000000"/>
+  <polygon points="128,12 244,128 128,244 12,128" fill="#707070"/>
+  <polygon points="128,46 210,128 128,210 46,128" fill="#c4c4c4"/>
+  <polygon points="128,84 172,128 128,172 84,128" fill="#ffffff"/>
+  <circle cx="128" cy="128" r="18" fill="#202020"/>
+</svg>`
+    };
+
     const els = {
       modeCar: document.getElementById("modeCar"),
       modeWheelchair: document.getElementById("modeWheelchair"),
@@ -354,6 +480,19 @@
       wcWVal: document.getElementById("wcWVal"),
       wcBsdVal: document.getElementById("wcBsdVal"),
       wcProfVal: document.getElementById("wcProfVal"),
+
+      treadSource: document.getElementById("treadSourceSelect"),
+      svgPanel: document.getElementById("svgHeightMapPanel"),
+      svgFile: document.getElementById("svgFileInput"),
+      svgMarkup: document.getElementById("svgMarkupInput"),
+      hmRes: document.getElementById("hmResInput"),
+      hmResVal: document.getElementById("hmResVal"),
+      hmWidthSeg: document.getElementById("hmWidthSegInput"),
+      hmWidthSegVal: document.getElementById("hmWidthSegVal"),
+      hmInvert: document.getElementById("hmInvertInput"),
+      hmShowRawPreview: document.getElementById("hmShowRawPreviewInput"),
+      hmPreviewCanvas: document.getElementById("heightmapPreviewCanvas"),
+      hmStatus: document.getElementById("hmStatus"),
 
       scale: document.getElementById("scaleInput"),
       treadRatio: document.getElementById("treadRatioInput"),
@@ -381,6 +520,142 @@
     let vehicleMode = "car"; // "car" | "wheelchair"
     let activeView = "tread"; // "tread" | "side"
 
+    // Standardized height-map cache: Float32Array of size res*res in [0, 1]
+    const heightMapState = {
+      res: 128,
+      data: new Float32Array(128 * 128),
+      valid: false,
+      rasterToken: 0,
+      previewCanvas: document.createElement("canvas")
+    };
+
+    function normalizeSvgString(raw) {
+      let svg = (raw || "").trim();
+      if (!svg) return "";
+      if (!/<svg[\s>]/i.test(svg)) {
+        svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">${svg}</svg>`;
+      } else if (!/xmlns=/i.test(svg)) {
+        svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+      }
+      return svg;
+    }
+
+    function sampleHeightMap(uNorm, vNorm) {
+      if (!heightMapState.valid) return 0;
+      const res = heightMapState.res;
+      const u = ((uNorm % 1) + 1) % 1;
+      const v = Math.max(0, Math.min(0.999999, vNorm));
+
+      const fx = u * res;
+      const fy = v * res;
+      const x0 = Math.floor(fx) % res;
+      const y0 = Math.floor(fy);
+      const x1 = (x0 + 1) % res;
+      const y1 = Math.min(res - 1, y0 + 1);
+      const tx = fx - Math.floor(fx);
+      const ty = fy - Math.floor(fy);
+
+      const d = heightMapState.data;
+      const h00 = d[y0 * res + x0];
+      const h10 = d[y0 * res + x1];
+      const h01 = d[y1 * res + x0];
+      const h11 = d[y1 * res + x1];
+
+      const h0 = h00 + (h10 - h00) * tx;
+      const h1 = h01 + (h11 - h01) * tx;
+      return h0 + (h1 - h0) * ty;
+    }
+
+    function updateHeightMapPreview() {
+      const res = heightMapState.res;
+      const pCanvas = els.hmPreviewCanvas;
+      pCanvas.width = res;
+      pCanvas.height = res;
+      const pCtx = pCanvas.getContext("2d");
+      const img = pCtx.createImageData(res, res);
+      for (let i = 0; i < res * res; i++) {
+        const g = Math.round(Math.max(0, Math.min(1, heightMapState.data[i])) * 255);
+        const o = i * 4;
+        img.data[o] = g;
+        img.data[o + 1] = g;
+        img.data[o + 2] = g;
+        img.data[o + 3] = 255;
+      }
+      pCtx.putImageData(img, 0, 0);
+
+      heightMapState.previewCanvas.width = res;
+      heightMapState.previewCanvas.height = res;
+      heightMapState.previewCanvas.getContext("2d").putImageData(img, 0, 0);
+    }
+
+    function rasterizeSvgHeightMap() {
+      const res = parseInt(els.hmRes.value, 10) || 128;
+      const invert = els.hmInvert.checked;
+      const normalized = normalizeSvgString(els.svgMarkup.value);
+      const token = ++heightMapState.rasterToken;
+
+      if (!normalized) {
+        heightMapState.valid = false;
+        els.hmStatus.textContent = "Enter or upload an SVG grayscale height map.";
+        draw();
+        return;
+      }
+
+      const blob = new Blob([normalized], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+
+      img.onload = () => {
+        if (token !== heightMapState.rasterToken) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        const off = document.createElement("canvas");
+        off.width = res;
+        off.height = res;
+        const ctx = off.getContext("2d");
+        // Standardized base: #000000 (0 height) so transparent SVG regions default to valley
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, res, res);
+        ctx.drawImage(img, 0, 0, res, res);
+        URL.revokeObjectURL(url);
+
+        const rgba = ctx.getImageData(0, 0, res, res).data;
+        const nextData = new Float32Array(res * res);
+        let minL = 1, maxL = 0;
+
+        for (let i = 0; i < res * res; i++) {
+          const r = rgba[i * 4] / 255;
+          const g = rgba[i * 4 + 1] / 255;
+          const b = rgba[i * 4 + 2] / 255;
+          // Rec. 709 standardized grayscale luminance
+          let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          if (invert) luma = 1 - luma;
+          nextData[i] = luma;
+          if (luma < minL) minL = luma;
+          if (luma > maxL) maxL = luma;
+        }
+
+        heightMapState.res = res;
+        heightMapState.data = nextData;
+        heightMapState.valid = true;
+        updateHeightMapPreview();
+        els.hmStatus.textContent =
+          `Loaded ${res}×${res} height map (range ${minL.toFixed(2)}–${maxL.toFixed(2)}).`;
+        draw();
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        if (token !== heightMapState.rasterToken) return;
+        heightMapState.valid = false;
+        els.hmStatus.textContent = "Could not parse SVG height map. Check XML/SVG syntax.";
+        draw();
+      };
+
+      img.src = url;
+    }
+
     function setVehicleMode(nextMode) {
       vehicleMode = nextMode;
       const isCar = nextMode === "car";
@@ -389,7 +664,6 @@
       els.carControls.classList.toggle("hidden", !isCar);
       els.wcControls.classList.toggle("hidden", isCar);
 
-      // Tune default pitch & lug relief to match typical tire scale
       if (isCar) {
         els.pitch.value = "76";
         els.lug.value = "9.0";
@@ -407,6 +681,9 @@
       const lugHeight = parseFloat(els.lug.value);
       const circSegments = parseInt(els.seg.value, 10);
       const includeSidebiters = els.sidebiters.checked;
+      const treadSource = els.treadSource.value;
+      const hmWidthSegs = parseInt(els.hmWidthSeg.value, 10);
+      const hmShowRawPreview = els.hmShowRawPreview.checked;
 
       let W, rRim, hSide, sizeCode, fileTag;
 
@@ -443,7 +720,7 @@
         vehicleMode, sizeCode, fileTag, W, rRim, hSide, rOuter, outerDiameter,
         circumference, numRepeats, actualPitch, treadW, halfTreadW, halfW,
         wallThickness, stlScale, treadRatio, targetPitch, lugHeight, circSegments,
-        includeSidebiters
+        includeSidebiters, treadSource, hmWidthSegs, hmShowRawPreview
       };
     }
 
@@ -456,6 +733,9 @@
       els.wcBsdVal.textContent = `${els.wcBsd.value} mm`;
       els.wcProfVal.textContent = `${els.wcProf.value} %`;
 
+      els.hmResVal.textContent = `${els.hmRes.value} px`;
+      els.hmWidthSegVal.textContent = `${els.hmWidthSeg.value}`;
+
       els.scaleVal.textContent = `${p.stlScale.toFixed(2)}x`;
       els.twVal.textContent = p.treadRatio.toFixed(2);
       els.pitchVal.textContent = `${p.targetPitch} mm`;
@@ -466,8 +746,9 @@
       els.metricsLabel.innerHTML =
         `STL OD: <b>${(p.outerDiameter * p.stlScale).toFixed(1)} mm</b><br>` +
         `STL W: <b>${(p.W * p.stlScale).toFixed(1)} mm</b>`;
+      const modeLabel = p.treadSource === "svg" ? "SVG Height Map" : "Hexagram";
       els.repeatsInfo.textContent =
-        `${p.numRepeats} tread cycles • Pitch ${p.actualPitch.toFixed(1)} mm • Real OD ${p.outerDiameter.toFixed(0)} mm`;
+        `${modeLabel} • ${p.numRepeats} cycles • Pitch ${p.actualPitch.toFixed(1)} mm • Real OD ${p.outerDiameter.toFixed(0)} mm`;
     }
 
     // --- 2D Canvas Drawing ---
@@ -570,26 +851,54 @@
       ctx.fillStyle = "#111419";
       ctx.fillRect(cx - halfTread, 0, halfTread * 2, h);
 
-      const starR = Math.min(halfTread * 0.45, pitchPx * 0.42);
-      const dW = halfTread * 0.30;
-      const dH = pitchPx * 0.26;
-      const shLen = pitchPx * 0.38;
-      const shWid = halfTread * 0.44;
-
-      for (let i = -1; i < visibleCycles; i++) {
-        const y0 = i * pitchPx;
-        drawHexagramMotif(ctx, cx, y0, starR, "#323844", "#111419");
-        ctx.fillStyle = "#2b303b";
-        drawPolygon(ctx, cx, y0 + pitchPx * 0.5, starR * 0.24, 4, Math.PI / 4);
-
-        for (const side of [-1, 1]) {
-          drawDBlock(ctx, cx + side * halfTread * 0.56, y0 + pitchPx * 0.5, dW, dH, -side, "#2e3440", "#111419");
+      if (p.treadSource === "svg" && heightMapState.valid) {
+        ctx.save();
+        for (let i = -1; i < visibleCycles; i++) {
+          const y0 = i * pitchPx;
+          if (p.hmShowRawPreview) {
+            ctx.globalAlpha = 0.92;
+            ctx.drawImage(heightMapState.previewCanvas, cx - halfTread, y0, halfTread * 2, pitchPx);
+          } else {
+            // Contour tint preview
+            const steps = 16;
+            const cellH = pitchPx / steps;
+            const cellW = (halfTread * 2) / steps;
+            for (let iy = 0; iy < steps; iy++) {
+              for (let ix = 0; ix < steps; ix++) {
+                const hv = sampleHeightMap((ix + 0.5) / steps, (iy + 0.5) / steps);
+                const v = Math.round(24 + hv * 120);
+                ctx.fillStyle = `rgb(${v},${v + 6},${v + 14})`;
+                ctx.fillRect(cx - halfTread + ix * cellW, y0 + iy * cellH, cellW + 0.5, cellH + 0.5);
+              }
+            }
+          }
+          ctx.strokeStyle = "rgba(78, 168, 222, 0.25)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cx - halfTread, y0, halfTread * 2, pitchPx);
         }
+        ctx.restore();
+      } else {
+        const starR = Math.min(halfTread * 0.45, pitchPx * 0.42);
+        const dW = halfTread * 0.30;
+        const dH = pitchPx * 0.26;
+        const shLen = pitchPx * 0.38;
+        const shWid = halfTread * 0.44;
 
-        for (const side of [-1, 1]) {
-          for (const idx of [0, 1]) {
-            const lugY = y0 + (idx === 0 ? 0 : pitchPx * 0.5);
-            drawShoulderLug(ctx, cx + side * halfTread * 0.84, lugY, shLen, shWid, side, p.includeSidebiters);
+        for (let i = -1; i < visibleCycles; i++) {
+          const y0 = i * pitchPx;
+          drawHexagramMotif(ctx, cx, y0, starR, "#323844", "#111419");
+          ctx.fillStyle = "#2b303b";
+          drawPolygon(ctx, cx, y0 + pitchPx * 0.5, starR * 0.24, 4, Math.PI / 4);
+
+          for (const side of [-1, 1]) {
+            drawDBlock(ctx, cx + side * halfTread * 0.56, y0 + pitchPx * 0.5, dW, dH, -side, "#2e3440", "#111419");
+          }
+
+          for (const side of [-1, 1]) {
+            for (const idx of [0, 1]) {
+              const lugY = y0 + (idx === 0 ? 0 : pitchPx * 0.5);
+              drawShoulderLug(ctx, cx + side * halfTread * 0.84, lugY, shLen, shWid, side, p.includeSidebiters);
+            }
           }
         }
       }
@@ -618,11 +927,17 @@
 
       for (let i = 0; i < p.numRepeats; i++) {
         const ang = (i * 2 * Math.PI) / p.numRepeats;
+        const uCycle = (i % 1);
+        const hNorm = (p.treadSource === "svg" && heightMapState.valid)
+          ? sampleHeightMap(uCycle, 0.5)
+          : 0.7;
+        const reliefPx = Math.max(1.2, lugPx * (0.25 + 0.75 * hNorm));
+
         ctx.save();
         ctx.translate(cx + Math.cos(ang) * rOutPx, cy + Math.sin(ang) * rOutPx);
         ctx.rotate(ang);
-        ctx.fillStyle = "#111419";
-        ctx.fillRect(-lugPx * 0.6, -lugPx * 0.45, lugPx * 0.7, lugPx * 0.9);
+        ctx.fillStyle = p.treadSource === "svg" ? "#4ea8de" : "#111419";
+        ctx.fillRect(-reliefPx * 0.5, -lugPx * 0.35, reliefPx, lugPx * 0.7);
         ctx.restore();
       }
 
@@ -723,6 +1038,52 @@
         }
       }
 
+      if (p.treadSource === "svg" && heightMapState.valid) {
+        // Closed displaced height-map tread shell across full circumference
+        const uSteps = Math.max(segs, p.numRepeats * 8);
+        const vSteps = Math.max(8, p.hmWidthSegs);
+        const rFloor = rBase - 0.8;
+
+        const topGrid = [];
+        const botGrid = [];
+
+        for (let iu = 0; iu < uSteps; iu++) {
+          const theta = (iu * 2 * Math.PI) / uSteps;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const cyclePos = (iu / uSteps) * p.numRepeats;
+          const uFrac = cyclePos - Math.floor(cyclePos);
+
+          const topRow = [];
+          const botRow = [];
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const vFrac = iv / vSteps;
+            const z = -p.halfTreadW + vFrac * p.treadW;
+            const hNorm = sampleHeightMap(uFrac, vFrac);
+            const rad = rBase + hNorm * p.lugHeight;
+            topRow.push([rad * cosT, rad * sinT, z]);
+            botRow.push([rFloor * cosT, rFloor * sinT, z]);
+          }
+          topGrid.push(topRow);
+          botGrid.push(botRow);
+        }
+
+        for (let iu = 0; iu < uSteps; iu++) {
+          const nextU = (iu + 1) % uSteps;
+          for (let iv = 0; iv < vSteps; iv++) {
+            // Top displaced surface
+            pushQuad(topGrid[iu][iv], topGrid[nextU][iv], topGrid[nextU][iv + 1], topGrid[iu][iv + 1]);
+            // Bottom cap
+            pushQuad(botGrid[iu][iv + 1], botGrid[nextU][iv + 1], botGrid[nextU][iv], botGrid[iu][iv]);
+          }
+          // Left & right tread-edge skirts to seal the shell
+          pushQuad(botGrid[iu][0], botGrid[nextU][0], topGrid[nextU][0], topGrid[iu][0]);
+          pushQuad(topGrid[iu][vSteps], topGrid[nextU][vSteps], botGrid[nextU][vSteps], botGrid[iu][vSteps]);
+        }
+        return tris;
+      }
+
+      // Default procedural hexagram tread
       function addExtrudedPoly(poly2D, uCenter, zCenter, height) {
         const n = poly2D.length;
         if (n < 3) return;
@@ -870,13 +1231,17 @@
       setTimeout(() => {
         try {
           const p = getParams();
+          if (p.treadSource === "svg" && !heightMapState.valid) {
+            throw new Error("SVG height map is not valid yet.");
+          }
           const tris = buildTireTriangles(p);
-          const stlBuffer = trianglesToBinarySTL(tris, p.fileTag);
+          const tag = p.treadSource === "svg" ? `${p.fileTag}_svgHM` : p.fileTag;
+          const stlBuffer = trianglesToBinarySTL(tris, tag);
           const blob = new Blob([stlBuffer], { type: "application/octet-stream" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = `${p.fileTag}_${p.stlScale.toFixed(2)}x.stl`;
+          a.download = `${tag}_${p.stlScale.toFixed(2)}x.stl`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -893,7 +1258,45 @@
     els.modeCar.addEventListener("click", () => setVehicleMode("car"));
     els.modeWheelchair.addEventListener("click", () => setVehicleMode("wheelchair"));
 
-    document.querySelectorAll("input").forEach((inp) => {
+    els.treadSource.addEventListener("change", () => {
+      const isSvg = els.treadSource.value === "svg";
+      els.svgPanel.classList.toggle("hidden", !isSvg);
+      if (isSvg && !heightMapState.valid) rasterizeSvgHeightMap();
+      else draw();
+    });
+
+    els.svgFile.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      els.svgMarkup.value = text;
+      rasterizeSvgHeightMap();
+    });
+
+    document.getElementById("sampleChevronBtn").addEventListener("click", () => {
+      els.svgMarkup.value = SAMPLE_SVGS.chevron;
+      rasterizeSvgHeightMap();
+    });
+    document.getElementById("sampleRibsBtn").addEventListener("click", () => {
+      els.svgMarkup.value = SAMPLE_SVGS.ribs;
+      rasterizeSvgHeightMap();
+    });
+    document.getElementById("sampleDiamondBtn").addEventListener("click", () => {
+      els.svgMarkup.value = SAMPLE_SVGS.diamond;
+      rasterizeSvgHeightMap();
+    });
+
+    let svgDebounce = null;
+    els.svgMarkup.addEventListener("input", () => {
+      clearTimeout(svgDebounce);
+      svgDebounce = setTimeout(rasterizeSvgHeightMap, 160);
+    });
+
+    els.hmRes.addEventListener("change", rasterizeSvgHeightMap);
+    els.hmInvert.addEventListener("change", rasterizeSvgHeightMap);
+
+    document.querySelectorAll("input, select").forEach((inp) => {
+      if (inp === els.svgMarkup || inp === els.svgFile || inp === els.hmRes || inp === els.hmInvert || inp === els.treadSource) return;
       inp.addEventListener("input", draw);
       inp.addEventListener("change", draw);
     });
@@ -931,6 +1334,10 @@
     });
 
     window.addEventListener("resize", draw);
+
+    // Initialize default SVG height map in background for instant switching
+    els.svgMarkup.value = SAMPLE_SVGS.chevron;
+    rasterizeSvgHeightMap();
     draw();
   </script>
 </body>
